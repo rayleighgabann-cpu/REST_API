@@ -3,10 +3,10 @@ package main
 import "errors"
 
 var (
-	ErrUniqueviolation     = errors.New("not unique")
+	ErrUniqueViolation     = errors.New("not unique")
 	ErrConstraintViolation = errors.New("Constraint")
-	ErrForeighnKeyviol     = errors.New("Foreighnkey")
-	ErrNorows              = errors.New("No rows")
+	ErrForeignKeyViolation = errors.New("Foreighnkey")
+	ErrNoRows              = errors.New("No rows")
 )
 
 type User struct {

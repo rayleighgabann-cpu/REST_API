@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
@@ -25,15 +26,15 @@ func Errortranslator(err error) error {
 		return nil
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNorows
+		return ErrNoRows
 	}
 	var pgerr *pgconn.PgError
 	if errors.As(err, &pgerr) {
 		switch pgerr.Code {
 		case pgerrcode.ForeignKeyViolation:
-			return ErrForeighnKeyviol
+			return ErrForeignKeyViolation
 		case pgerrcode.UniqueViolation:
-			return ErrUniqueviolation
+			return ErrUniqueViolation
 		case pgerrcode.CheckViolation:
 			return ErrConstraintViolation
 		}
@@ -43,32 +44,50 @@ func Errortranslator(err error) error {
 
 func (p *PgPool) NewUserPgx(ctx context.Context, name string, age int, gender string) (User, error) {
 	var u User
-	err := p.pool.QueryRow(ctx, "INSERT INTO users(name, age, gender) VALUES($1, $2, $3) RETURNING id ,name, age, gender", name, age, gender).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
+	err := p.pool.QueryRow(
+		ctx,
+		"INSERT INTO users(name, age, gender) VALUES($1, $2, $3) RETURNING id, name, age, gender",
+		name, age, gender,
+	).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
 	if err != nil {
-		return User{}, Errortranslator(err)
+		return User{}, fmt.Errorf("repo.NewUserPgx: %w", Errortranslator(err))
 	}
 	return u, nil
 }
+
 func (p *PgPool) GetUserPgx(ctx context.Context, id int) (User, error) {
 	var u User
-	err := p.pool.QueryRow(ctx, "SELECT * FROM users WHERE id = $1", id).Scan(&u.Id, &u.Gender, &u.Age, &u.Name)
+	err := p.pool.QueryRow(
+		ctx,
+		"SELECT id, name, age, gender FROM users WHERE id = $1",
+		id,
+	).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
 	if err != nil {
-		return User{}, Errortranslator(err)
+		return User{}, fmt.Errorf("repo.GetUserPgx (id=%d): %w", id, Errortranslator(err))
 	}
 	return u, nil
 }
+
 func (p *PgPool) DeleteUserPgx(ctx context.Context, id int) error {
-	_, err := p.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", id)
+	tag, err := p.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", id)
 	if err != nil {
-		return Errortranslator(err)
+		return fmt.Errorf("repo.DeleteUserPgx (id=%d): %w", id, Errortranslator(err))
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("repo.DeleteUserPgx (id=%d): %w", id, ErrNoRows)
 	}
 	return nil
 }
+
 func (p *PgPool) UpdateUserPgx(ctx context.Context, id int, name string, age int, gender string) (User, error) {
 	var u User
-	err := p.pool.QueryRow(ctx, "UPDATE users SET name = $1, age = $2, gender = $3 WHERE id = $4 RETURNING id, name, age, gender", name, age, gender, id).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
+	err := p.pool.QueryRow(
+		ctx,
+		"UPDATE users SET name = $1, age = $2, gender = $3 WHERE id = $4 RETURNING id, name, age, gender",
+		name, age, gender, id,
+	).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
 	if err != nil {
-		return User{}, Errortranslator(err)
+		return User{}, fmt.Errorf("repo.UpdateUserPgx (id=%d): %w", id, Errortranslator(err))
 	}
 	return u, nil
 }
