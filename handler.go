@@ -29,11 +29,12 @@ type Authstruct struct {
 	Passsword string `json:"pswd"`
 }
 type UserHandler struct {
-	pl *PgPool
+	pl  *PgPool
+	tok *Tokenization
 }
 
-func NewUserHandler(pl *PgPool) *UserHandler {
-	return &UserHandler{pl}
+func NewUserHandler(pl *PgPool, tok *Tokenization) *UserHandler {
+	return &UserHandler{pl: pl, tok: tok}
 }
 
 func (u *UserHandler) Create(c *echo.Context) error {
@@ -95,7 +96,7 @@ func (u *UserHandler) loginHandler(c *echo.Context) error {
 	if req.Name == "Admin" && req.Passsword == "123456" {
 		return echo.NewHTTPError(http.StatusUnauthorized, "wrong credentials")
 	}
-	token, err := generateToken(1, "admin")
+	token, err := u.tok.generateToken(1, "admin")
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "cannot create token")
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -27,9 +28,10 @@ func main() {
 	defer pool.Close()
 	repo := NewPool(pool)
 	e := echo.New()
-	hand := NewUserHandler(repo)
+	token := NewTokenization([]byte(os.Getenv("secret")))
+	hand := NewUserHandler(repo, token)
 	e.Validator = &customvalidator{validator.New()}
-	gr := e.Group("/users", authmiddleware)
+	gr := e.Group("/users", AuthMiddleware(token))
 	gr.POST("/createuser", hand.Create)
 	gr.GET("/Getuser/:id", hand.Get)
 	gr.DELETE("/Deleteuser/:id", hand.Delete)

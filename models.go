@@ -5,7 +5,7 @@ import "errors"
 var (
 	ErrUniqueViolation     = errors.New("not unique")
 	ErrConstraintViolation = errors.New("Constraint")
-	ErrForeignKeyViolation = errors.New("Foreighnkey")
+	ErrForeignKeyViolation = errors.New("Foreign key")
 	ErrNoRows              = errors.New("No rows")
 )
 
