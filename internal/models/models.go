@@ -15,3 +15,9 @@ type User struct {
 	Age    int    `json:"age"`
 	Gender string `json:"gender"`
 }
+
+type Credentials struct {
+	UserID       int
+	Role         string
+	PasswordHash string
+}

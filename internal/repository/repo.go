@@ -12,17 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type PgPool struct {
+type UserRepo struct {
 	pool *pgxpool.Pool
 }
 
-func NewPool(pool *pgxpool.Pool) *PgPool {
-	return &PgPool{
+func NewRepo(pool *pgxpool.Pool) *UserRepo {
+	return &UserRepo{
 		pool: pool,
 	}
 }
 
-func Errortranslator(err error) error {
+func ErrorTranslator(err error) error {
 	if err == nil {
 		return nil
 	}
@@ -43,20 +43,21 @@ func Errortranslator(err error) error {
 	return err
 }
 
-func (p *PgPool) NewUserPgx(ctx context.Context, name string, age int, gender string) (models.User, error) {
+func (p *UserRepo) CreateUser(ctx context.Context, username, hash, name string, age int, gender string) (models.User, error) {
 	var u models.User
-	err := p.pool.QueryRow(
-		ctx,
-		"INSERT INTO users(name, age, gender) VALUES($1, $2, $3) RETURNING id, name, age, gender",
-		name, age, gender,
+	err := p.pool.QueryRow(ctx,
+		`INSERT INTO users (username, password_hash, name, age, gender)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, name, age, gender`,
+		username, hash, name, age, gender,
 	).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
 	if err != nil {
-		return models.User{}, fmt.Errorf("repo.NewUserPgx: %w", Errortranslator(err))
+		return models.User{}, fmt.Errorf("repo.CreateUser: %w", ErrorTranslator(err))
 	}
 	return u, nil
 }
 
-func (p *PgPool) GetUserPgx(ctx context.Context, id int) (models.User, error) {
+func (p *UserRepo) GetUser(ctx context.Context, id int) (models.User, error) {
 	var u models.User
 	err := p.pool.QueryRow(
 		ctx,
@@ -64,23 +65,23 @@ func (p *PgPool) GetUserPgx(ctx context.Context, id int) (models.User, error) {
 		id,
 	).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
 	if err != nil {
-		return models.User{}, fmt.Errorf("repo.GetUserPgx (id=%d): %w", id, Errortranslator(err))
+		return models.User{}, fmt.Errorf("repo.GetUser (id=%d): %w", id, ErrorTranslator(err))
 	}
 	return u, nil
 }
 
-func (p *PgPool) DeleteUserPgx(ctx context.Context, id int) error {
+func (p *UserRepo) DeleteUser(ctx context.Context, id int) error {
 	tag, err := p.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", id)
 	if err != nil {
-		return fmt.Errorf("repo.DeleteUserPgx (id=%d): %w", id, Errortranslator(err))
+		return fmt.Errorf("repo.DeleteUserPgx (id=%d): %w", id, ErrorTranslator(err))
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("repo.DeleteUserPgx (id=%d): %w", id, models.ErrNoRows)
+		return fmt.Errorf("repo.DeleteUser (id=%d): %w", id, models.ErrNoRows)
 	}
 	return nil
 }
 
-func (p *PgPool) UpdateUserPgx(ctx context.Context, id int, name string, age int, gender string) (models.User, error) {
+func (p *UserRepo) UpdateUser(ctx context.Context, id int, name string, age int, gender string) (models.User, error) {
 	var u models.User
 	err := p.pool.QueryRow(
 		ctx,
@@ -88,7 +89,18 @@ func (p *PgPool) UpdateUserPgx(ctx context.Context, id int, name string, age int
 		name, age, gender, id,
 	).Scan(&u.Id, &u.Name, &u.Age, &u.Gender)
 	if err != nil {
-		return models.User{}, fmt.Errorf("repo.UpdateUserPgx (id=%d): %w", id, Errortranslator(err))
+		return models.User{}, fmt.Errorf("repo.UpdateUser (id=%d): %w", id, ErrorTranslator(err))
 	}
 	return u, nil
+}
+
+func (p *UserRepo) GetCredentials(ctx context.Context, username string) (models.Credentials, error) {
+	var a models.Credentials
+	err := p.pool.QueryRow(ctx,
+		`SELECT id, role, password_hash FROM users WHERE username = $1`, username,
+	).Scan(&a.UserID, &a.Role, &a.PasswordHash)
+	if err != nil {
+		return models.Credentials{}, fmt.Errorf("repo.GetAccount: %w", ErrorTranslator(err))
+	}
+	return a, nil
 }

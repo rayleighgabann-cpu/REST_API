@@ -28,17 +28,19 @@ func NewPgx(ctx context.Context, cnnstr string) *pgxpool.Pool {
 	if err != nil {
 		log.Fatal("pool err")
 	}
-	if err = pool.Ping(ctx); err != nil {
+	pingctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err = pool.Ping(pingctx); err != nil {
 		log.Fatal("postgres died")
 	}
 	return pool
 }
-func NewEcho(hand handler.UsrHandler, token *auth.Tokenization) *echo.Echo {
+func NewEcho(hand *handler.UserHandler, token *auth.Tokenization) *echo.Echo {
 	e := echo.New()
 	e.Validator = &handler.Customvalidator{Validator: validator.New()}
 	e.GET("/auth/login", hand.Login)
+	e.POST("/", hand.Create)
 	gr := e.Group("/users", handler.AuthMiddleware(token))
-	gr.POST("/", hand.Create)
 	gr.GET("/:id", hand.Get)
 	gr.DELETE("/:id", hand.Delete)
 	gr.PUT("/", hand.Update)
@@ -58,7 +60,7 @@ func run() error {
 	pool := NewPgx(ctx, conf.DbPswd)
 	defer pool.Close()
 
-	repo := repository.NewPool(pool)
+	repo := repository.NewRepo(pool)
 	token := auth.NewTokenization([]byte(conf.JwtSecret))
 	hand := handler.NewUserHandler(repo, token)
 

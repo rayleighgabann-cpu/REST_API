@@ -14,11 +14,11 @@ func AuthMiddleware(tok *auth.Tokenization) echo.MiddlewareFunc {
 			header := c.Request().Header.Get("Authorization")
 			token, found := strings.CutPrefix(header, "Bearer ")
 			if !found || token == "" {
-				return echo.NewHTTPError(http.StatusUnauthorized, "missing or invalid authorization header")
+				return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 			}
 			claim, err := tok.ParseToken(token)
 			if err != nil {
-				return echo.NewHTTPError(http.StatusUnauthorized, "invalid token")
+				return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 			}
 			c.Set("claims", claim)
 			return next(c)
