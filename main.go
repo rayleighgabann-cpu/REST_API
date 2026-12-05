@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log"
-	"os"
 	"time"
 
 	"github.com/go-playground/validator/v10"
@@ -12,10 +11,10 @@ import (
 )
 
 func main() {
+	conf := Newconfig()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
-
-	cfg, err := pgxpool.ParseConfig("postgres://postgres:secret@localhost:5432/postgres?sslmode=disable")
+	cfg, err := pgxpool.ParseConfig(conf.DbPswd)
 	if err != nil {
 		log.Fatal("config")
 	}
@@ -28,7 +27,7 @@ func main() {
 	defer pool.Close()
 	repo := NewPool(pool)
 	e := echo.New()
-	token := NewTokenization([]byte(os.Getenv("secret")))
+	token := NewTokenization([]byte(conf.JwtSecret))
 	hand := NewUserHandler(repo, token)
 	e.Validator = &customvalidator{validator.New()}
 	gr := e.Group("/users", AuthMiddleware(token))
@@ -36,9 +35,8 @@ func main() {
 	gr.GET("/Getuser/:id", hand.Get)
 	gr.DELETE("/Deleteuser/:id", hand.Delete)
 	gr.PATCH("/Updateuser", hand.Update)
-	e.GET("/login", hand.loginHandler)
+	e.GET("/login", hand.Login)
 	if err = e.Start(":11111"); err != nil {
 		log.Fatal("fukc")
 	}
-
 }

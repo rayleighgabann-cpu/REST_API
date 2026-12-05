@@ -4,14 +4,14 @@ import "errors"
 
 var (
 	ErrUniqueViolation     = errors.New("not unique")
-	ErrConstraintViolation = errors.New("Constraint")
-	ErrForeignKeyViolation = errors.New("Foreign key")
-	ErrNoRows              = errors.New("No rows")
+	ErrConstraintViolation = errors.New("constraint")
+	ErrForeignKeyViolation = errors.New("foreign key")
+	ErrNoRows              = errors.New("no rows")
 )
 
 type User struct {
-	Id     int
-	Name   string
-	Age    int
-	Gender string
+	Id     int    `json:"id"`
+	Name   string `json:"name"`
+	Age    int    `json:"age"`
+	Gender string `json:"gender"`
 }
