@@ -12,39 +12,42 @@ import (
 type customvalidator struct {
 	validator *validator.Validate
 }
-
-func (c *customvalidator) Validate(v any) error {
-	return c.validator.Struct(v)
+type UsrHandler interface {
+	Create(c *echo.Context) error
+	Delete(c *echo.Context) error
+	Update(c *echo.Context) error
+	Get(c *echo.Context) error
+	Login(c *echo.Context) error
 }
 
+func (c *customvalidator) Validate(v any) error {
+	if err := c.validator.Struct(v); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+	return nil
+}
 func ErrortranslatorEcho(err error) error {
 	switch {
 	case errors.Is(err, ErrNoRows):
 		return echo.NewHTTPError(http.StatusNotFound, "no rows found")
 	case errors.Is(err, ErrConstraintViolation):
-		return echo.NewHTTPError(http.StatusBadRequest, "constraint violation")
+		return echo.NewHTTPError(http.StatusBadRequest, "bad request")
 	case errors.Is(err, ErrForeignKeyViolation):
-		return echo.NewHTTPError(http.StatusBadRequest, "foreign key violation")
+		return echo.NewHTTPError(http.StatusBadRequest, "foreignkey violation")
 	case errors.Is(err, ErrUniqueViolation):
-		return echo.NewHTTPError(http.StatusConflict, "already exists")
+		return echo.NewHTTPError(http.StatusConflict, "Alresdy exists")
 	}
-	return err
+	return echo.NewHTTPError(http.StatusInternalServerError, "unidentified error")
 }
 
 type UserReq struct {
 	Name   string `json:"name" validate:"required"`
-	Age    int    `json:"age" validate:"required,min=18,max=78"`
-	Gender string `json:"gender" validate:"required,oneof=male female gay"`
-}
-type UserReqUpdate struct {
-	Id     int    `json:"id" validate:"required,min=1"`
-	Name   string `json:"name" validate:"required"`
-	Age    int    `json:"age" validate:"required,min=18,max=78"`
+	Age    int    `json:"age" validate:"required,max=78"`
 	Gender string `json:"gender" validate:"required,oneof=male female gay"`
 }
 type Authstruct struct {
-	Name     string `json:"name" validate:"required"`
-	Password string `json:"pswd" validate:"required"`
+	Name      string `json:"name"`
+	Passsword string `json:"pswd"`
 }
 type UserHandler struct {
 	pl  *PgPool
@@ -59,7 +62,7 @@ func (u *UserHandler) Create(c *echo.Context) error {
 	var us UserReq
 	err := c.Bind(&us)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return c.String(http.StatusBadRequest, "Bind error")
 	}
 	if err = c.Validate(us); err != nil {
 		return err
@@ -68,13 +71,12 @@ func (u *UserHandler) Create(c *echo.Context) error {
 	if err != nil {
 		return ErrortranslatorEcho(err)
 	}
-	return c.JSON(http.StatusCreated, usr)
+	return c.JSON(http.StatusOK, usr)
 }
-
 func (u *UserHandler) Get(c *echo.Context) error {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid id")
+		return c.String(http.StatusBadRequest, "Not a number")
 	}
 	usr, err := u.pl.GetUserPgx(c.Request().Context(), id)
 	if err != nil {
@@ -82,24 +84,22 @@ func (u *UserHandler) Get(c *echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, usr)
 }
-
 func (u *UserHandler) Delete(c *echo.Context) error {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid id")
+		return c.String(http.StatusBadRequest, "Not a number")
 	}
 	err = u.pl.DeleteUserPgx(c.Request().Context(), id)
 	if err != nil {
 		return ErrortranslatorEcho(err)
 	}
-	return c.NoContent(http.StatusNoContent)
+	return c.JSON(http.StatusOK, "deleted")
 }
-
 func (u *UserHandler) Update(c *echo.Context) error {
-	var us UserReqUpdate
+	var us User
 	err := c.Bind(&us)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return c.String(http.StatusBadRequest, "Bind error")
 	}
 	if err = c.Validate(us); err != nil {
 		return err
@@ -115,12 +115,9 @@ func (u *UserHandler) Login(c *echo.Context) error {
 	req := &Authstruct{}
 	err := c.Bind(req)
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
+		return c.JSON(http.StatusInternalServerError, "auth error ")
 	}
-	if err = c.Validate(req); err != nil {
-		return err
-	}
-	if req.Name != "Admin" || req.Password != "123456" {
+	if !(req.Name == "Admin") && !(req.Passsword == "123456") {
 		return echo.NewHTTPError(http.StatusUnauthorized, "wrong credentials")
 	}
 	token, err := u.tok.generateToken(1, "admin")

@@ -15,7 +15,7 @@ type Config struct {
 func (c *Config) Load() {
 	err := godotenv.Load()
 	if err != nil {
-		log.Fatal("env not found")
+		log.Println("env not found using system")
 	}
 	db := os.Getenv("POSTGRES_PASSWORD")
 	if db == "" {

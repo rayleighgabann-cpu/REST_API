@@ -9,6 +9,10 @@ import (
 
 var ErrInvalidToken = errors.New("invalid token")
 
+//	type Tikeninterface interface {
+//		generateToken(id int, role string) (string, error)
+//		parseToken(tokenstr string) (*Claim, error)
+//	}
 type Claim struct {
 	Id   int    `json:"id"`
 	Role string `json:"role"`
