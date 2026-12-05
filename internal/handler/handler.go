@@ -1,6 +1,9 @@
-package main
+package handler
 
 import (
+	"REST_API/internal/auth"
+	"REST_API/internal/models"
+	"REST_API/internal/repository"
 	"errors"
 	"net/http"
 	"strconv"
@@ -9,8 +12,8 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-type customvalidator struct {
-	validator *validator.Validate
+type Customvalidator struct {
+	Validator *validator.Validate
 }
 type UsrHandler interface {
 	Create(c *echo.Context) error
@@ -20,21 +23,21 @@ type UsrHandler interface {
 	Login(c *echo.Context) error
 }
 
-func (c *customvalidator) Validate(v any) error {
-	if err := c.validator.Struct(v); err != nil {
+func (c *Customvalidator) Validate(v any) error {
+	if err := c.Validator.Struct(v); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 	return nil
 }
 func ErrortranslatorEcho(err error) error {
 	switch {
-	case errors.Is(err, ErrNoRows):
+	case errors.Is(err, models.ErrNoRows):
 		return echo.NewHTTPError(http.StatusNotFound, "no rows found")
-	case errors.Is(err, ErrConstraintViolation):
+	case errors.Is(err, models.ErrConstraintViolation):
 		return echo.NewHTTPError(http.StatusBadRequest, "bad request")
-	case errors.Is(err, ErrForeignKeyViolation):
+	case errors.Is(err, models.ErrForeignKeyViolation):
 		return echo.NewHTTPError(http.StatusBadRequest, "foreignkey violation")
-	case errors.Is(err, ErrUniqueViolation):
+	case errors.Is(err, models.ErrUniqueViolation):
 		return echo.NewHTTPError(http.StatusConflict, "Alresdy exists")
 	}
 	return echo.NewHTTPError(http.StatusInternalServerError, "unidentified error")
@@ -42,19 +45,19 @@ func ErrortranslatorEcho(err error) error {
 
 type UserReq struct {
 	Name   string `json:"name" validate:"required"`
-	Age    int    `json:"age" validate:"required,max=78"`
+	Age    int    `json:"age" validate:"required,min=10,max=78"`
 	Gender string `json:"gender" validate:"required,oneof=male female gay"`
 }
 type Authstruct struct {
-	Name      string `json:"name"`
-	Passsword string `json:"pswd"`
+	Name      string `json:"name" validate:"required"`
+	Passsword string `json:"pswd" validate:"required"`
 }
 type UserHandler struct {
-	pl  *PgPool
-	tok *Tokenization
+	pl  *repository.PgPool
+	tok *auth.Tokenization
 }
 
-func NewUserHandler(pl *PgPool, tok *Tokenization) *UserHandler {
+func NewUserHandler(pl *repository.PgPool, tok *auth.Tokenization) *UserHandler {
 	return &UserHandler{pl: pl, tok: tok}
 }
 
@@ -96,7 +99,7 @@ func (u *UserHandler) Delete(c *echo.Context) error {
 	return c.JSON(http.StatusOK, "deleted")
 }
 func (u *UserHandler) Update(c *echo.Context) error {
-	var us User
+	var us models.User
 	err := c.Bind(&us)
 	if err != nil {
 		return c.String(http.StatusBadRequest, "Bind error")
@@ -120,7 +123,7 @@ func (u *UserHandler) Login(c *echo.Context) error {
 	if !(req.Name == "Admin") && !(req.Passsword == "123456") {
 		return echo.NewHTTPError(http.StatusUnauthorized, "wrong credentials")
 	}
-	token, err := u.tok.generateToken(1, "admin")
+	token, err := u.tok.GenerateToken(1, "admin")
 	if err != nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "cannot create token")
 	}

@@ -1,4 +1,4 @@
-package main
+package auth
 
 import (
 	"errors"
@@ -25,12 +25,12 @@ type Tokenization struct {
 func NewTokenization(secret []byte) *Tokenization {
 	return &Tokenization{secret: secret}
 }
-func (t *Tokenization) generateToken(id int, role string) (string, error) {
+func (t *Tokenization) GenerateToken(id int, role string) (string, error) {
 	claims := Claim{Id: id, Role: role, RegisteredClaims: jwt.RegisteredClaims{IssuedAt: jwt.NewNumericDate(time.Now()), ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute * 15))}}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS384, claims)
 	return token.SignedString(t.secret)
 }
-func (t *Tokenization) parseToken(tokenstr string) (*Claim, error) {
+func (t *Tokenization) ParseToken(tokenstr string) (*Claim, error) {
 	token, err := jwt.ParseWithClaims(tokenstr, &Claim{}, func(to *jwt.Token) (any, error) { return t.secret, nil }, jwt.WithValidMethods([]string{jwt.SigningMethodHS384.Alg()}))
 	if err != nil {
 		return nil, err
