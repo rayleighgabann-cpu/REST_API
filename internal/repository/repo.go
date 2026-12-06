@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
@@ -31,6 +32,12 @@ func ErrorTranslator(err error) error {
 	}
 	var pgerr *pgconn.PgError
 	if errors.As(err, &pgerr) {
+		slog.Warn("postgres error",
+			"code", pgerr.Code,
+			"constraint", pgerr.ConstraintName,
+			"table", pgerr.TableName,
+			"message", pgerr.Message,
+		)
 		switch pgerr.Code {
 		case pgerrcode.ForeignKeyViolation:
 			return models.ErrForeignKeyViolation
