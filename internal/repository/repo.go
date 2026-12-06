@@ -13,11 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type UserRepo struct {
-	pool *pgxpool.Pool
+type Querier interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func NewRepo(pool *pgxpool.Pool) *UserRepo {
+var _ Querier = (*pgxpool.Pool)(nil)
+
+type UserRepo struct {
+	pool Querier
+}
+
+func NewRepo(pool Querier) *UserRepo {
 	return &UserRepo{
 		pool: pool,
 	}

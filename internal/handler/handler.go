@@ -4,6 +4,7 @@ import (
 	"REST_API/internal/auth"
 	"REST_API/internal/models"
 	"REST_API/internal/repository"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -46,7 +47,6 @@ func ErrortranslatorEcho(logger *slog.Logger, err error) error {
 }
 
 type UpdateReq struct {
-	Id     int    `json:"id" validate:"required"`
 	Name   string `json:"name" validate:"required"`
 	Age    int    `json:"age" validate:"required,min=18"`
 	Gender string `json:"gender" validate:"required"`
@@ -62,12 +62,22 @@ type AuthReq struct {
 	UserName  string `json:"username" validate:"required"`
 	Passsword string `json:"password" validate:"required"`
 }
+type UserStore interface {
+	CreateUser(ctx context.Context, username, hash, name string, age int, gender string) (models.User, error)
+	GetUser(ctx context.Context, id int) (models.User, error)
+	DeleteUser(ctx context.Context, id int) error
+	UpdateUser(ctx context.Context, id int, name string, age int, gender string) (models.User, error)
+	GetCredentials(ctx context.Context, username string) (models.Credentials, error)
+}
+
+var _ UserStore = (*repository.UserRepo)(nil)
+
 type UserHandler struct {
-	pl  *repository.UserRepo
+	pl  UserStore
 	tok *auth.Tokenization
 }
 
-func NewUserHandler(pl *repository.UserRepo, tok *auth.Tokenization) *UserHandler {
+func NewUserHandler(pl UserStore, tok *auth.Tokenization) *UserHandler {
 	return &UserHandler{pl: pl, tok: tok}
 }
 
@@ -129,10 +139,15 @@ func (u *UserHandler) Update(c *echo.Context) error {
 		return c.String(http.StatusBadRequest, "Bad Request")
 	}
 	if err = c.Validate(us); err != nil {
-		c.Logger().Warn("update user: validation failed", "user_id", us.Id, "error", err)
+		c.Logger().Warn("update user: validation failed", "error", err)
 		return err
 	}
-	usr, err := u.pl.UpdateUser(c.Request().Context(), us.Id, us.Name, us.Age, us.Gender)
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		slog.Warn("id is not a number", slog.Any("error:", err))
+		return c.JSON(http.StatusBadRequest, "id must be a numbwer")
+	}
+	usr, err := u.pl.UpdateUser(c.Request().Context(), id, us.Name, us.Age, us.Gender)
 	if err != nil {
 		return ErrortranslatorEcho(c.Logger(), err)
 	}

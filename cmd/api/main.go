@@ -87,10 +87,10 @@ func NewEcho(hand *handler.UserHandler, token *auth.Tokenization) *echo.Echo {
 	e.Validator = &handler.Customvalidator{Validator: validator.New()}
 	e.GET("/auth/login", hand.Login)
 	e.POST("/", hand.Create)
-	gr := e.Group("/users", handler.AuthMiddleware(token))
+	gr := e.Group("/users", handler.AuthMiddleware(token), handler.RequireSelfOrRole("admin"))
 	gr.GET("/:id", hand.Get)
-	gr.DELETE("/:id", hand.Delete, handler.RequireSelfOrRole("admin"))
-	gr.PUT("/", hand.Update)
+	gr.DELETE("/:id", hand.Delete)
+	gr.PUT("/:id", hand.Update)
 	return e
 }
 func main() {
