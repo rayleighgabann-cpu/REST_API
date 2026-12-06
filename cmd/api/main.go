@@ -7,6 +7,7 @@ import (
 	"REST_API/internal/repository"
 	"context"
 	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
 )
 
 func NewPgx(ctx context.Context, cnnstr string) *pgxpool.Pool {
@@ -37,21 +39,48 @@ func NewPgx(ctx context.Context, cnnstr string) *pgxpool.Pool {
 }
 func NewEcho(hand *handler.UserHandler, token *auth.Tokenization) *echo.Echo {
 	e := echo.New()
+	e.Use(middleware.RequestID())
+	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		LogMethod:    true,
+		LogURI:       true,
+		LogStatus:    true,
+		LogLatency:   true,
+		LogRequestID: true,
+		HandleError:  true,
+		LogValuesFunc: func(c *echo.Context, v middleware.RequestLoggerValues) error {
+			attrs := []any{
+				"method", v.Method,
+				"uri", v.URI,
+				"status", v.Status,
+				"latency", v.Latency,
+				"request_id", v.RequestID,
+			}
+			switch {
+			case v.Status >= 500:
+				slog.Error("request", attrs...)
+			case v.Status >= 400:
+				slog.Warn("request", attrs...)
+			default:
+				slog.Info("request", attrs...)
+			}
+			return nil
+		},
+	}))
 	e.Validator = &handler.Customvalidator{Validator: validator.New()}
 	e.GET("/auth/login", hand.Login)
 	e.POST("/", hand.Create)
 	gr := e.Group("/users", handler.AuthMiddleware(token))
 	gr.GET("/:id", hand.Get)
-	gr.DELETE("/:id", hand.Delete)
+	gr.DELETE("/:id", hand.Delete, handler.RequireSelfOrRole("admin"))
 	gr.PUT("/", hand.Update)
-
 	return e
 }
 func main() {
+	logger := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})
+	slog.SetDefault(slog.New(logger))
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
-
 }
 func run() error {
 	conf := config.Newconfig()
@@ -65,6 +94,7 @@ func run() error {
 	hand := handler.NewUserHandler(repo, token)
 
 	e := NewEcho(hand, token)
+	slog.Info("Start:8080")
 	sc := echo.StartConfig{Address: ":8080", GracefulTimeout: 10 * time.Second}
 	return sc.Start(ctx, e)
 }

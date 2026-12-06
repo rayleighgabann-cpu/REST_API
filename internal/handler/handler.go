@@ -6,6 +6,7 @@ import (
 	"REST_API/internal/repository"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -36,6 +37,7 @@ func ErrortranslatorEcho(err error) error {
 	case errors.Is(err, models.ErrUniqueViolation):
 		return echo.NewHTTPError(http.StatusConflict, "Alresdy exists")
 	}
+	slog.Error("unexpected error", "err", err)
 	return fmt.Errorf("error: %w", err)
 }
 
@@ -125,17 +127,30 @@ func (u *UserHandler) Update(c *echo.Context) error {
 }
 
 func (u *UserHandler) Login(c *echo.Context) error {
-	req := &AuthReq{}
-	err := c.Bind(req)
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, "auth error")
+	var req AuthReq
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid body")
+	}
+	req.UserName = strings.ToLower(strings.TrimSpace(req.UserName))
+	if err := c.Validate(&req); err != nil {
+		return err
 	}
 	cr, err := u.pl.GetCredentials(c.Request().Context(), req.UserName)
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(cr.PasswordHash), []byte(req.Passsword)) != nil {
-		return c.JSON(http.StatusBadRequest, "Bad Request")
+	switch {
+	case errors.Is(err, models.ErrNoRows):
+		return echo.NewHTTPError(http.StatusUnauthorized, "wrong credentials")
+	case err != nil:
+		slog.Error("get credentials", "err", err)
+		return echo.NewHTTPError(http.StatusInternalServerError, "internal error")
 	}
+
+	if bcrypt.CompareHashAndPassword([]byte(cr.PasswordHash), []byte(req.Passsword)) != nil {
+		return echo.NewHTTPError(http.StatusUnauthorized, "wrong credentials")
+	}
+
 	token, err := u.tok.GenerateToken(cr.UserID, cr.Role)
 	if err != nil {
+		slog.Error("generate token", "err", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, "cannot create token")
 	}
 	return c.JSON(http.StatusOK, map[string]string{"token": token})
